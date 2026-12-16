@@ -1,0 +1,4 @@
+numpy>=2.0
+opencv-python-headless>=4.9
+pdfplumber>=0.11
+pytest>=8

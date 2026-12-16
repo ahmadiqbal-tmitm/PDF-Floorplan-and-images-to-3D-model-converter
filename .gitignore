@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+house_map.json
+check.png
+# never commit real floor plans
+plans/
+*.pdf
+*.jpg
+*.jpeg
+*.png
