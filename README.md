@@ -50,6 +50,17 @@ the same order as the files (`-` to skip one).
 
 What extra files do not do yet: move a wall, split a room or add a door. Only the best drawing decides those.
 
+### Photos of rooms
+
+A photo taken inside a room is not a plan, but it has straight dark lines (door frames, windows, picture frames)
+that a plan reader would take for walls. So a picture that looks like a photograph (colourful all over, with
+hardly any white page) is never read for walls, doors or size, and adding one can't make the map worse.
+`reading.sources` says "a photo of a room" for it. Nothing else is taken from photos yet.
+
+The guess uses only the look of the picture. To overrule it, mark the file: `{"path": "room.jpg", "kind": "photo"}`
+or `"kind": "plan"` in Python, `--kind photo` or `--kind plan` (one per file, `-` to skip one) on the command line.
+Given only photos, the result has no rooms and `reading.missing` asks for a floor plan.
+
 ### The promise: more files, same home, a better map
 
 Adding a file later must be safe. Run again on the old files plus the new one and you get one map of the same
