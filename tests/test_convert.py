@@ -235,6 +235,9 @@ def test_only_photos_say_a_plan_is_needed_and_kind_overrules_the_guess(tmp_path)
     with pytest.raises(SystemExit):
         main([str(tmp_path / "room.jpg"), "-o", str(out), "--no-names"])                  # one photo alone: no rooms
     assert json.loads(out.read_text())["reading"]["sources"][0]["read_from"] == "a photo of a room"
+    mp.save_picture(mp.picture(mp.FLAT), tmp_path / "plan.png")
+    main([str(tmp_path / "plan.png"), "-o", str(out), "--no-names"])                        # one plan alone still says
+    assert any("real size" in line for line in json.loads(out.read_text())["reading"]["missing"])   # what is unknown
 
 
 def test_what_a_person_fixed_by_hand_survives_a_new_file(tmp_path):

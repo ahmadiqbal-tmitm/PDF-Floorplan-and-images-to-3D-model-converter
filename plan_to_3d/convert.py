@@ -289,7 +289,9 @@ def main(argv=None):
         if kind in ("plan", "photo"):
             s["kind"] = kind
     from .combine import _is_photo
-    if len(sources) == 1 and not a.earlier and not _is_photo(sources[0]):
+    # One file and a --preview: read it alone, to draw over its picture. Otherwise convert_many, which also says
+    # what is still unknown (reading.missing) and what each file gave, even for a single file.
+    if len(sources) == 1 and not a.earlier and a.preview and not _is_photo(sources[0]):
         s = sources[0]
         m, grey = convert(s["path"], s["width_m"], s["depth_m"], s["measure"], s["crop"], not a.no_names, want_picture=True, turn=s["turn"])
     else:
