@@ -303,3 +303,44 @@ def pdf_outlines(plan: Plan, path, scale: int = 50, names: bool = True, boundary
         tx, ty = p(x, y)
         out.append(f"BT /F1 10 Tf {tx - 2.6 * len(name):.2f} {ty:.2f} Td ({name}) Tj ET")
     _write_pdf(path, out)
+
+
+# ---------------------------------------------------------------- a made-up photo of a room, and a colour sales sheet
+
+def room_photo(seed: int = 3) -> np.ndarray:
+    """A pretend photo of a room, drawn from scratch: a warm wall with soft light, a wooden floor, a sofa, a
+    window, a picture frame and a door frame (straight dark lines a plan reader could mistake for walls), noise."""
+    rng = np.random.default_rng(seed)
+    h, w = 900, 1200
+    ys, xs = np.mgrid[0:h, 0:w]
+    light = (0.75 + 0.25 * (xs / w))[..., None]
+    img = np.zeros((h, w, 3), np.float32)
+    img[:] = (150, 185, 215)                                       # a warm beige wall (BGR)
+    img[560:] = (40, 85, 150)                                      # a wooden floor
+    img *= light
+    cv2.rectangle(img, (760, 120), (1060, 420), (240, 235, 225), -1)            # a window
+    cv2.rectangle(img, (760, 120), (1060, 420), (30, 30, 30), 12)
+    cv2.line(img, (910, 120), (910, 420), (30, 30, 30), 8)
+    cv2.rectangle(img, (120, 140), (300, 530), (35, 35, 40), 14)                # a door frame
+    cv2.rectangle(img, (380, 200), (600, 330), (25, 25, 25), 10)                # a picture frame
+    cv2.rectangle(img, (330, 460), (720, 640), (120, 70, 60), -1)               # a sofa
+    cv2.rectangle(img, (330, 430), (720, 470), (100, 60, 50), -1)
+    img += rng.normal(0, 7, img.shape)
+    img = cv2.GaussianBlur(np.clip(img, 0, 255), (5, 5), 1.0).astype(np.uint8)
+    ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 70])
+    return cv2.imdecode(jpg, cv2.IMREAD_COLOR)
+
+
+def colour_sheet(plan: Plan) -> np.ndarray:
+    """The plan as an estate agent's sales sheet draws it: the same walls, the floor inside filled with flat
+    colours in bands, and the page round the home left white."""
+    grey = picture(plan)
+    img = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+    ys, xs = np.nonzero(grey < 128)
+    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    colours = [(150, 200, 240), (150, 210, 160), (235, 190, 150)]
+    band = (x1 - x0) // len(colours) + 1
+    for i, c in enumerate(colours):
+        part = img[y0:y1, x0 + i * band:min(x1, x0 + (i + 1) * band)]
+        part[grey[y0:y1, x0 + i * band:min(x1, x0 + (i + 1) * band)] > 200] = c
+    return img

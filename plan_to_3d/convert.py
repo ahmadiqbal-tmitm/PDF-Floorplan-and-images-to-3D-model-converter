@@ -271,19 +271,27 @@ def main(argv=None):
     p.add_argument("--measure", action="append", help="x1,y1,x2,y2,metres: two points (fractions of the picture) and the real distance")
     p.add_argument("--crop", action="append", help="left,top,right,bottom as fractions of the page, to pick the home out of a larger sheet")
     p.add_argument("--turn", action="append", help="quarter turns to the left (1, 2 or 3) for a plan drawn sideways")
+    p.add_argument("--kind", action="append", help="plan or photo (a photo of a room), one per file; left out, it is judged from the picture")
     p.add_argument("--no-names", action="store_true", help="do not try to read room names from a picture")
     p.add_argument("--earlier", help="the map made last time (JSON): rooms, names and doors marked as fixed by hand in it are kept")
     p.add_argument("-o", "--out", default="house_map.json")
     p.add_argument("--preview", help="also save a picture of what was found, to check by eye")
     a = p.parse_args(argv)
 
-    def nth(values, i, count):                          # --crop, --turn and --measure: one per file, in order; "-" skips a file
+    def nth(values, i, count):                          # --crop, --turn, --measure (and --kind): one per file, in order; "-" skips a file
         v = values[i] if values and i < len(values) else None
         return None if v in (None, "-") else (int(v) if count == 1 else _numbers(v, count))
 
     sources = [{"path": f, "crop": nth(a.crop, i, 4), "turn": nth(a.turn, i, 1), "measure": nth(a.measure, i, 5),
                 "width_m": a.width if i == 0 else None, "depth_m": a.depth if i == 0 else None} for i, f in enumerate(a.plan)]
-    if len(sources) == 1 and not a.earlier:
+    for i, s in enumerate(sources):
+        kind = a.kind[i] if a.kind and i < len(a.kind) else None
+        if kind in ("plan", "photo"):
+            s["kind"] = kind
+    from .combine import _is_photo
+    # One file and a --preview: read it alone, to draw over its picture. Otherwise convert_many, which also says
+    # what is still unknown (reading.missing) and what each file gave, even for a single file.
+    if len(sources) == 1 and not a.earlier and a.preview and not _is_photo(sources[0]):
         s = sources[0]
         m, grey = convert(s["path"], s["width_m"], s["depth_m"], s["measure"], s["crop"], not a.no_names, want_picture=True, turn=s["turn"])
     else:

@@ -207,6 +207,39 @@ def test_each_file_added_makes_the_map_no_worse(tmp_path):
     assert [len(m["reading"]["sources"]) for m in steps] == [1, 2, 3]
 
 
+def test_a_photo_of_a_room_never_makes_the_map_worse(tmp_path):
+    """A made-up photo of a room has straight dark lines (a door frame, a window) that a plan reader would take
+    for walls. Added to a plan, it changes nothing about the home, and the result says what it was."""
+    mp.save_picture(mp.rough_scan(mp.FLAT), tmp_path / "scan.jpg")
+    mp.save_picture(mp.room_photo(), tmp_path / "room.jpg")
+    assert len(convert(tmp_path / "room.jpg", read_names=False)["rooms"]) > 0       # read as a plan, it would add rooms
+    alone = convert_many([tmp_path / "scan.jpg"], read_names=False)
+    both = convert_many([tmp_path / "room.jpg", tmp_path / "scan.jpg"], read_names=False)
+    assert [r["outline"] for r in both["rooms"]] == [r["outline"] for r in alone["rooms"]]
+    assert both["openings"] == alone["openings"] and both["reading"]["missing"] == alone["reading"]["missing"]
+    assert both["reading"]["check"] == alone["reading"]["check"]                     # no "files disagree" from a photo
+    assert both["reading"]["sources"][0]["read_from"] == "a photo of a room"
+    assert "photo of a room" in both["reading"]["sources"][0]["gave"][0]
+
+
+def test_only_photos_say_a_plan_is_needed_and_kind_overrules_the_guess(tmp_path):
+    mp.save_picture(mp.room_photo(), tmp_path / "room.jpg")
+    mp.save_picture(mp.picture(mp.FLAT), tmp_path / "plan.png")
+    mp.save_picture(mp.colour_sheet(mp.FLAT), tmp_path / "sheet.png")
+    m = convert_many([tmp_path / "room.jpg"], read_names=False)
+    assert m["rooms"] == [] and "A floor plan" in m["reading"]["missing"][0]
+    assert len(convert_many([tmp_path / "sheet.png"], read_names=False)["rooms"]) == 5   # a colour sales sheet is a plan
+    assert convert_many([{"path": tmp_path / "plan.png", "kind": "photo"}], read_names=False)["rooms"] == []
+    assert convert_many([{"path": tmp_path / "room.jpg", "kind": "plan"}], read_names=False)["rooms"]
+    out = tmp_path / "map.json"
+    with pytest.raises(SystemExit):
+        main([str(tmp_path / "room.jpg"), "-o", str(out), "--no-names"])                  # one photo alone: no rooms
+    assert json.loads(out.read_text())["reading"]["sources"][0]["read_from"] == "a photo of a room"
+    mp.save_picture(mp.picture(mp.FLAT), tmp_path / "plan.png")
+    main([str(tmp_path / "plan.png"), "-o", str(out), "--no-names"])                        # one plan alone still says
+    assert any("real size" in line for line in json.loads(out.read_text())["reading"]["missing"])   # what is unknown
+
+
 def test_what_a_person_fixed_by_hand_survives_a_new_file(tmp_path):
     mp.pdf_outlines(mp.FLAT, tmp_path / "walls.pdf", names=False)
     mp.save_picture(mp.picture(mp.FLAT), tmp_path / "photo.png")

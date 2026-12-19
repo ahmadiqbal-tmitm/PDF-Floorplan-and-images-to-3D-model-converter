@@ -7,6 +7,8 @@ picture, a picture with square walls beats a slanted one. The other files then a
   room names   a name read cleanly on one file replaces a missing or misread name from another
   a check      where two files disagree (size, number of rooms) the result says so, and keeps the more
                exact source; nothing is averaged
+  a photo      a photo of a room (not a plan) is never read for walls, doors or size, so it can't make the map
+               worse; for now nothing else is taken from it
 
 The result's "reading" says what each file gave. With a single file this is the same as convert().
 """
@@ -16,7 +18,7 @@ import math
 import re
 from pathlib import Path
 
-from . import geometry
+from . import geometry, picture
 from .convert import convert
 
 ROOM_WORDS = set("""bed bedroom room bath bathroom kitchen living dining family store storage corridor lobby entrance service
@@ -147,17 +149,50 @@ def _keep_hand_work(new, old, notes) -> None:
         notes.append(f"Kept from your earlier fixes: {kept} room shape{'s' if kept != 1 else ''}, {named} room name{'s' if named != 1 else ''}, {len(doors)} door{'s' if len(doors) != 1 else ''}.")
 
 
+PHOTO_GAVE = ("nothing yet: it looks like a photo of a room, not a plan. Photos are kept out of the walls, doors and "
+              "size, so they can't make the map worse.")
+
+
+def _is_photo(source: dict) -> bool:
+    """A source marked "kind": "photo" is a photo of a room; "kind": "plan" is always read as a plan. Unmarked,
+    a picture (not a PDF) that looks like a photograph is taken as one."""
+    kind = source.get("kind")
+    if kind in ("photo", "plan"):
+        return kind == "photo"
+    with open(source["path"], "rb") as f:
+        if f.read(5).startswith(b"%PDF"):
+            return False
+    return picture.looks_like_a_photo(source["path"])
+
+
+def _no_plan(sources) -> dict:
+    """The map when every file is a photo of a room: no rooms yet, and what would give them."""
+    return {"wall_height": 2.7, "rooms": [], "openings": [], "windows": [],
+            "reading": {"route": "", "scale_from": "", "size_m": [0, 0], "seconds": 0, "walls_from": None, "check": [],
+                        "missing": ["A floor plan. Photos of rooms alone can't give the walls and doors: add a plan as a PDF, a picture or a scan."],
+                        "sources": [{"file": Path(s["path"]).name, "read_from": "a photo of a room", "rooms": 0, "gave": [PHOTO_GAVE]}
+                                    for s in sources]}}
+
+
 def convert_many(sources, read_names: bool = True, earlier: dict | None = None) -> dict:
-    """sources: file paths, or dicts with "path" and any of crop, turn, measure, width_m, depth_m for that file.
+    """sources: file paths, or dicts with "path" and any of crop, turn, measure, width_m, depth_m, kind for that file.
+    kind is "plan" or "photo" (a photo of a room); left out, a picture that looks like a photograph counts as one.
     earlier: the map made last time, if a person has since fixed things on it (see _keep_hand_work).
     Returns one map. Its "reading" has "sources" (what each file gave), "check" (what to look at) and "missing"
     (what is still unknown, and the kind of file that would settle it)."""
     sources = [{"path": str(s)} if isinstance(s, (str, Path)) else dict(s) for s in sources]
-    maps = []
-    for s in sources:
+    maps, photos = [], set()
+    for i, s in enumerate(sources):
+        if _is_photo(s):                        # a photo of a room: never read as a plan, so it can't spoil the map
+            photos.add(i)
+            maps.append({"rooms": [], "openings": [], "windows": [],
+                         "reading": {"route": "a photo of a room", "scale_from": "", "check": []}})
+            continue
         opts = {k: s[k] for k in ("crop", "turn", "measure", "width_m", "depth_m") if s.get(k) is not None}
         m = convert(s["path"], read_names=read_names, **opts)
         maps.append(m)
+    if len(photos) == len(maps):                # only photos: there is no plan to read yet
+        return _no_plan(sources)
     order = sorted(range(len(maps)), key=lambda i: (bool(maps[i]["rooms"]), _rank(maps[i]), _trust(maps[i]), len(maps[i]["rooms"])), reverse=True)
     base_i = order[0]
     base = maps[base_i]
@@ -251,6 +286,6 @@ def convert_many(sources, read_names: bool = True, earlier: dict | None = None) 
     base["reading"]["missing"] = missing
     base["reading"]["check"] = check
     base["reading"]["sources"] = [{"file": names[i], "read_from": maps[i]["reading"].get("route", ""), "rooms": len(maps[i]["rooms"]),
-                                   "gave": gave[i] or ["nothing new" if maps[i]["rooms"] else "nothing: no rooms could be read from it"]}
+                                   "gave": gave[i] or [PHOTO_GAVE if i in photos else "nothing new" if maps[i]["rooms"] else "nothing: no rooms could be read from it"]}
                                   for i in range(len(maps))]
     return base
