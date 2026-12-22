@@ -175,7 +175,7 @@ def _no_plan(sources) -> dict:
 
 
 def convert_many(sources, read_names: bool = True, earlier: dict | None = None) -> dict:
-    """sources: file paths, or dicts with "path" and any of crop, turn, measure, width_m, depth_m, kind for that file.
+    """sources: file paths, or dicts with "path" and any of crop, turn, measure, width_m, depth_m, page, kind for that file.
     kind is "plan" or "photo" (a photo of a room); left out, a picture that looks like a photograph counts as one.
     earlier: the map made last time, if a person has since fixed things on it (see _keep_hand_work).
     Returns one map. Its "reading" has "sources" (what each file gave), "check" (what to look at) and "missing"
@@ -188,7 +188,7 @@ def convert_many(sources, read_names: bool = True, earlier: dict | None = None) 
             maps.append({"rooms": [], "openings": [], "windows": [],
                          "reading": {"route": "a photo of a room", "scale_from": "", "check": []}})
             continue
-        opts = {k: s[k] for k in ("crop", "turn", "measure", "width_m", "depth_m") if s.get(k) is not None}
+        opts = {k: s[k] for k in ("crop", "turn", "measure", "width_m", "depth_m", "page") if s.get(k) is not None}
         m = convert(s["path"], read_names=read_names, **opts)
         maps.append(m)
     if len(photos) == len(maps):                # only photos: there is no plan to read yet
@@ -210,7 +210,7 @@ def convert_many(sources, read_names: bool = True, earlier: dict | None = None) 
         # Read the best drawing once more now its size is known: doors and small rooms are judged in metres.
         s0 = sources[base_i]
         again = convert(s0["path"], read_names=read_names, crop=base["reading"].get("crop") or s0.get("crop"),
-                        turn=base["reading"].get("turn", s0.get("turn")), metres_per_unit=base["reading"]["metres_per_unit"] * ratio)
+                        turn=base["reading"].get("turn", s0.get("turn")), page=s0.get("page"), metres_per_unit=base["reading"]["metres_per_unit"] * ratio)
         if again["rooms"]:
             base = maps[base_i] = again
             check = list(base["reading"]["check"])

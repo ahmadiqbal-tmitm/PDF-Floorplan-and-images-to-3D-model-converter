@@ -105,6 +105,28 @@ def read(path: str, page_number: int = 0):
     return walls, thin, labels, scale, size, notes
 
 
+def page_count(path: str) -> int:
+    """How many pages the PDF has."""
+    with pdfplumber.open(path) as pdf:
+        return len(pdf.pages)
+
+
+def one_page(path: str, page: int, out: str) -> str:
+    """Save page `page` (counting from 1) of a PDF as a PDF of its own at `out`, lines and words untouched."""
+    import pypdfium2 as pdfium
+    src = pdfium.PdfDocument(path)
+    try:
+        if not 1 <= page <= len(src):
+            raise ValueError(f"{path} has {len(src)} page{'s' if len(src) != 1 else ''}; there is no page {page}.")
+        new = pdfium.PdfDocument.new()
+        new.import_pages(src, [page - 1])
+        new.save(out)
+        new.close()
+    finally:
+        src.close()
+    return out
+
+
 def as_picture(path: str, page_number: int = 0, long_side: int = 2000):
     """Draw the page as a grey picture (for scans saved as PDF, and for plans whose lines could not be used)."""
     import numpy as np
