@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import zlib
+from pathlib import Path
 from dataclasses import dataclass
 
 import cv2
@@ -224,6 +225,21 @@ def _write_pdf(path, out, pictures=()) -> None:
     data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
     with open(path, "wb") as f:
         f.write(data)
+
+
+def with_cover(plan_pdf, path) -> None:
+    """A two-page PDF: a cover page of words only, then the plan from `plan_pdf` as page 2."""
+    import pypdfium2 as pdfium
+    cover = str(path) + ".cover.pdf"
+    _write_pdf(cover, ["BT /F1 24 Tf 60 500 Td (Made-up house: drawings) Tj ET", "BT /F1 11 Tf 60 470 Td (Sheet 1 of 2. The plan is overleaf.) Tj ET"])
+    out = pdfium.PdfDocument.new()
+    for part in (cover, str(plan_pdf)):
+        src = pdfium.PdfDocument(part)
+        out.import_pages(src)
+        src.close()
+    out.save(str(path))
+    out.close()
+    Path(cover).unlink()
 
 
 def busy_sheet(plan: Plan, path) -> None:

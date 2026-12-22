@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plan-to-3d"
+version = "0.2.0"
+description = "Turn floor plan PDFs and pictures into a walls-and-doors map, on your own computer."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0", "opencv-python-headless>=4.9", "pdfplumber>=0.11"]
+
+[tool.setuptools]
+packages = ["plan_to_3d"]
+
+[tool.setuptools.package-data]
+plan_to_3d = ["mac/*.swift"]

@@ -16,6 +16,9 @@ python3.12 -m venv .venv
 .venv/bin/python -m plan_to_3d plan.pdf --width 12.4 -o house_map.json --preview check.png
 ```
 
+To use it from another program, install it as a package instead: `pip install .` in this folder, or
+`pip install "plan-to-3d @ git+<this repository's address>@<a commit>"` to stay on one fixed version.
+
 `check.png` is a picture of what was found, drawn over the plan, so you can see mistakes at a glance.
 
 From Python:
@@ -119,6 +122,10 @@ The command exits with a non-zero code when no rooms could be read (the empty ma
 `--crop left,top,right,bottom` (fractions of the page) cuts the plan out of a sheet that also holds a title
 block, a site map or a neighbour's flat.
 
+`--page 3` reads the third page of a PDF. Left out, the first page is read. Like `--crop` and `--turn` it can be
+given once per file, in order. In code: `convert("set.pdf", page=3)`, and `pdf_lines.page_count("set.pdf")` says
+how many pages there are. The map's `reading.page` records which page was read.
+
 ## What comes out
 
 ```json
@@ -210,7 +217,7 @@ people's floor plans to this repository.
 | NumPy | BSD-3-Clause | arrays |
 | opencv-python-headless | Apache-2.0 (its wheel bundles FFmpeg, LGPL-2.1) | image work |
 | pdfplumber, pdfminer.six | MIT | reading a PDF's lines and words |
-| pypdfium2 / PDFium | Apache-2.0 or BSD-3-Clause | drawing a PDF page as a picture |
+| pypdfium2 / PDFium | Apache-2.0 or BSD-3-Clause | drawing a PDF page as a picture; picking one page out of a PDF |
 | Pillow | MIT-CMU | image files |
 
 About 175 MB once installed. No model weights are downloaded. Floor-plan models found elsewhere are mostly

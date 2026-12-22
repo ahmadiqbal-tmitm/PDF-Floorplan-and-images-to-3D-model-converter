@@ -204,7 +204,7 @@ def _zoom(path, is_pdf, crop, said):
 
 def convert(path: str | Path, width_m: float | None = None, depth_m: float | None = None, measure=None,
             crop=None, read_names: bool = True, want_picture: bool = False, turn: int | None = None,
-            metres_per_unit: float | None = None):
+            metres_per_unit: float | None = None, page: int | None = None):
     """Returns the map (and, if asked, the picture it was read from). The map's "reading" part says how it went.
 
     Nothing but the file is needed. Left to itself the converter finds the plan on a larger sheet and works out
@@ -214,10 +214,21 @@ def convert(path: str | Path, width_m: float | None = None, depth_m: float | Non
     turn     quarter turns to the left (0, 1, 2 or 3) for a plan drawn sideways on its page
     measure  (x1, y1, x2, y2, metres), the points as fractions of the picture after cropping and turning
     metres_per_unit  the scale, when an earlier reading of this same file (same crop and turn) has settled it
+    page     which page of a PDF to read, counting from 1 (left out: the first)
     """
     path, started = str(path), time.time()
     with open(path, "rb") as f:
         is_pdf = f.read(5).startswith(b"%PDF")
+    if page is not None and int(page) != 1:
+        if not is_pdf:
+            raise ValueError(f"{path} is a picture, so it has one page only.")
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:          # read that page as a PDF of its own
+            alone = pdf_lines.one_page(path, int(page), str(Path(tmp) / "page.pdf"))
+            got = convert(alone, width_m, depth_m, measure, crop, read_names, want_picture, turn, metres_per_unit)
+        m = got[0] if want_picture else got
+        m["reading"].update(page=int(page), seconds=round(time.time() - started, 2))
+        return got
     said = []
     if measure:                                             # the caller has pointed at the picture as it is: leave it be
         crop = crop or (0.0, 0.0, 1.0, 1.0)
@@ -251,7 +262,7 @@ def convert(path: str | Path, width_m: float | None = None, depth_m: float | Non
             said.append("Which way up the plan is was not clear from its words. Check that it is not sideways.")
     m, grey = _read(path, is_pdf, width_m, depth_m, measure, crop, turn, read_names, metres_per_unit)
     m["reading"]["check"] = said + m["reading"]["check"]
-    m["reading"].update(crop=list(crop) if crop else None, turn=turn, seconds=round(time.time() - started, 2))
+    m["reading"].update(crop=list(crop) if crop else None, turn=turn, page=1, seconds=round(time.time() - started, 2))
     return (m, grey) if want_picture else m
 
 
@@ -271,6 +282,7 @@ def main(argv=None):
     p.add_argument("--measure", action="append", help="x1,y1,x2,y2,metres: two points (fractions of the picture) and the real distance")
     p.add_argument("--crop", action="append", help="left,top,right,bottom as fractions of the page, to pick the home out of a larger sheet")
     p.add_argument("--turn", action="append", help="quarter turns to the left (1, 2 or 3) for a plan drawn sideways")
+    p.add_argument("--page", action="append", help="which page of a PDF to read, counting from 1 (left out: the first)")
     p.add_argument("--kind", action="append", help="plan or photo (a photo of a room), one per file; left out, it is judged from the picture")
     p.add_argument("--no-names", action="store_true", help="do not try to read room names from a picture")
     p.add_argument("--earlier", help="the map made last time (JSON): rooms, names and doors marked as fixed by hand in it are kept")
@@ -278,11 +290,11 @@ def main(argv=None):
     p.add_argument("--preview", help="also save a picture of what was found, to check by eye")
     a = p.parse_args(argv)
 
-    def nth(values, i, count):                          # --crop, --turn, --measure (and --kind): one per file, in order; "-" skips a file
+    def nth(values, i, count):                          # --crop, --turn, --measure, --page (and --kind): one per file, in order; "-" skips a file
         v = values[i] if values and i < len(values) else None
         return None if v in (None, "-") else (int(v) if count == 1 else _numbers(v, count))
 
-    sources = [{"path": f, "crop": nth(a.crop, i, 4), "turn": nth(a.turn, i, 1), "measure": nth(a.measure, i, 5),
+    sources = [{"path": f, "crop": nth(a.crop, i, 4), "turn": nth(a.turn, i, 1), "measure": nth(a.measure, i, 5), "page": nth(a.page, i, 1),
                 "width_m": a.width if i == 0 else None, "depth_m": a.depth if i == 0 else None} for i, f in enumerate(a.plan)]
     for i, s in enumerate(sources):
         kind = a.kind[i] if a.kind and i < len(a.kind) else None
@@ -293,7 +305,7 @@ def main(argv=None):
     # what is still unknown (reading.missing) and what each file gave, even for a single file.
     if len(sources) == 1 and not a.earlier and a.preview and not _is_photo(sources[0]):
         s = sources[0]
-        m, grey = convert(s["path"], s["width_m"], s["depth_m"], s["measure"], s["crop"], not a.no_names, want_picture=True, turn=s["turn"])
+        m, grey = convert(s["path"], s["width_m"], s["depth_m"], s["measure"], s["crop"], not a.no_names, want_picture=True, turn=s["turn"], page=s["page"])
     else:
         from .combine import convert_many
         m, grey = convert_many(sources, read_names=not a.no_names, earlier=json.loads(Path(a.earlier).read_text()) if a.earlier else None), None

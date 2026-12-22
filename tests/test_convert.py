@@ -317,6 +317,23 @@ def test_command_line_writes_the_map_and_a_check_picture(tmp_path, capsys):
     assert preview.draw(m).shape[2] == 3
 
 
+def test_a_chosen_page_of_a_longer_pdf_is_read(tmp_path, capsys):
+    from plan_to_3d import pdf_lines
+    mp.pdf(mp.FLAT, tmp_path / "flat.pdf")
+    mp.with_cover(tmp_path / "flat.pdf", tmp_path / "set.pdf")
+    assert pdf_lines.page_count(tmp_path / "set.pdf") == 2
+    assert convert(tmp_path / "set.pdf", read_names=False)["rooms"] == []            # page 1 is the cover
+    m = convert(tmp_path / "set.pdf", page=2)
+    check(m, mp.FLAT)
+    assert m["reading"]["page"] == 2
+    both = convert_many([{"path": tmp_path / "set.pdf", "page": 2}])
+    assert len(both["rooms"]) == len(mp.FLAT.rooms)
+    main([str(tmp_path / "set.pdf"), "--page", "2", "-o", str(tmp_path / "map.json")])
+    assert f"{len(mp.FLAT.rooms)} rooms" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="no page 3"):
+        convert(tmp_path / "set.pdf", page=3)
+
+
 def test_names_and_measurements_are_told_apart():
     assert geometry.is_name("Bedroom 2") and geometry.is_name("WC and bath")
     assert not geometry.is_name("12.0 m") and not geometry.is_name("Scale 1:50") and not geometry.is_name("1234")
