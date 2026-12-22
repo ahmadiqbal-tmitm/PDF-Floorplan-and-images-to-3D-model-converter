@@ -16,6 +16,9 @@ python3.12 -m venv .venv
 .venv/bin/python -m plan_to_3d plan.pdf --width 12.4 -o house_map.json --preview check.png
 ```
 
+To use it from another program, install it as a package instead: `pip install .` in this folder, or
+`pip install "plan-to-3d @ git+<this repository's address>@<a commit>"` to stay on one fixed version.
+
 `check.png` is a picture of what was found, drawn over the plan, so you can see mistakes at a glance.
 
 From Python:
