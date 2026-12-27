@@ -21,6 +21,23 @@ def load(path: str) -> np.ndarray:
     return img
 
 
+def looks_like_a_photo(path: str) -> bool:
+    """True for a photograph of a room rather than a drawing of a plan. A drawing is grey ink on paper, or flat
+    colours with plenty of white page round them; a photo of a room is colourful all over, with hardly any white.
+    Only the look of the picture is used: no trained model. A plan that is misjudged can be marked as a plan."""
+    data = np.fromfile(path, dtype=np.uint8)
+    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if img is None:
+        return False
+    k = 256 / max(img.shape[:2])
+    small = cv2.resize(img, (max(1, round(img.shape[1] * k)), max(1, round(img.shape[0] * k))), interpolation=cv2.INTER_AREA)
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    sat, val = hsv[..., 1], hsv[..., 2]
+    colourful = float(((sat > 60) & (val > 40)).mean())
+    white = float(((sat < 25) & (val > 225)).mean())
+    return colourful > 0.2 and white < 0.15
+
+
 def shrink(grey: np.ndarray) -> np.ndarray:
     side = max(grey.shape)
     if side > MAX_SIDE:
