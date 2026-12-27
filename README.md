@@ -3,10 +3,71 @@
 Turn a floor plan (a PDF, a picture or a scan) into a simple map of a home: its rooms, walls and doors, in
 metres. The map is plain JSON that a 3D viewer can draw.
 
-Everything runs on your own computer. The plan is never sent anywhere, and no trained model is used: only
-ordinary image methods and the lines a PDF already holds.
+The converter itself runs entirely on your own computer: no trained model, only ordinary image methods and the
+lines a PDF already holds. The 3D home app below can also ask Claude to check and complete its reading (only if you
+give it a Claude key; see "Privacy").
 
 This is a first version. It reads some plans well and others badly; see "What works" below before you rely on it.
+
+## The 3D home app
+
+A web page that turns your plans and room photos into a 3D model of your home you can turn, zoom and tap:
+
+1. **Upload** floor plans, elevations, site plans (PDF or pictures) and photos of rooms. Name each photo after
+   its room (`Kitchen.jpg`) or leave it; the room is worked out from what the photo shows.
+2. **Progress bar** while it builds: reading files, tracing walls, Claude reading the plans, building the model.
+3. **3D model** in a clay style on a dark background: drag to turn, pinch or scroll to zoom, two fingers to move.
+   Tabs switch between the whole home, a floor-plan view, the terraces and the indoor rooms.
+4. **Rooms**: every room is named on the model. Tap a room (its floor or its name) to fly to it, or pick it
+   from the Rooms list. Rename a room with the pencil.
+5. **Devices** in each room: lights, lamps, AC, curtains and **Voice spots** (a speaker and microphone the
+   resident talks to). Tap to switch on and off; open one for brightness, temperature and mode, how far the
+   curtains are open, or volume and microphone. Add a device and tap where it goes; move or remove it.
+   Lights glow on the model when on. The switches are on screen only for now; they do not control real devices.
+6. **Fix this room**: at the bottom of each room's panel, write what is wrong ("there should be a door from here
+   into the bedroom", "the windows go from floor to ceiling") and add photos if they help. Claude is shown the
+   room as it is now, with every wall and opening labelled, plus the original drawing and the photos, and answers
+   with exact changes: add, change or remove doors, doorways and windows, remove a wall, rename the room,
+   refurnish it, add or remove devices (`app/room_fix.py`). It takes about 10 seconds. Every fix can be undone,
+   from the panel or from the ⓘ page, which also lists the fixes made so far.
+7. **Walk through**: tap a room to stand inside it at eye height. Drag to look around; click the floor, a doorway tag
+   or the small map to walk there (arrow keys and WASD work too). The way goes through real doors and round furniture
+   (`app/static/nav.js` works out where you can walk, `app/static/walk.js` moves the camera).
+
+### Run it
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+echo "ANTHROPIC_API_KEY=your-key" > .env      # optional, but the result is much better with it
+.venv/bin/python -m app
+```
+
+Then open http://localhost:8765. Phones on the same Wi-Fi can open `http://<this computer's name>.local:8765`;
+in Safari, Share > Add to Home Screen makes it feel like an app.
+
+### How the app builds the model
+
+1. Each plan is traced by the converter (`plan_to_3d`); the drawing that reads most like a home gives the walls.
+2. Claude (`app/reader_claude.py`, model `claude-opus-5-5`, set `PLAN_MODEL` to change it) is shown the traced
+   rooms numbered on a metre grid, every drawing and every photo. It names each room, cuts apart rooms the tracing
+   ran together (living and dining, family and kitchen, open and covered terrace), reads the true size from
+   dimension strings, places the fixtures drawn on the plan and sensible furniture, suggests devices, and says
+   which room each photo shows. Its answer is checked and anything that does not fit is dropped or repaired.
+3. `app/pipeline.py` turns that into a scene: walls between rooms (thicker where the rooms stop short of each
+   other), low walls round terraces, doors, windows and glass doors to the terraces, furniture nudged inside its
+   room, and devices. Without a Claude key the tracing is used alone, with furniture and devices placed by rules
+   (`app/layout.py`).
+4. The page (`app/static/`) draws the scene with three.js.
+
+Each home is kept in `app/data/homes/<id>/` (the uploaded files, `home.json`, and `state.json` with device
+settings and renamed rooms). That folder is never committed.
+
+### Privacy
+
+With a Claude key set, the plan pictures and room photos are sent to Anthropic's API to be read. Plans often carry
+names and addresses (a land department plan lists the owners), so only add a key if you are happy with that.
+Without a key nothing leaves the computer.
 
 ## Use
 
@@ -201,6 +262,9 @@ people's floor plans to this repository.
 | pdfplumber, pdfminer.six | MIT | reading a PDF's lines and words |
 | pypdfium2 / PDFium | Apache-2.0 or BSD-3-Clause | drawing a PDF page as a picture |
 | Pillow | MIT-CMU | image files |
+| FastAPI, Uvicorn, python-multipart | MIT / BSD-3-Clause / Apache-2.0 | the 3D home app's web server |
+| anthropic | MIT | asking Claude to read the plans (app only) |
+| three.js (in `app/static/vendor`) | MIT | drawing the 3D home in the browser |
 
 About 175 MB once installed. No model weights are downloaded. Floor-plan models found elsewhere are mostly
 trained on data sets that forbid commercial use (CubiCasa5K, RPLAN, R2V and others), which is why none is used here.
