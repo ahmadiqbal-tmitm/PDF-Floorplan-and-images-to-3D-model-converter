@@ -10,3 +10,6 @@ plans/
 *.jpg
 *.jpeg
 *.png
+.env
+app/data/
+.claude/settings.local.json
